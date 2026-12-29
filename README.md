@@ -1,51 +1,54 @@
-# ClipMax · Clips automáticos para directos de Kick
+# ClipMax · Clips automáticos para Kick
 
-**Detecta reacciones del chat mientras grabas y convierte los mejores momentos en clips verticales con subtítulos.**
+**Encuentra los momentos que hicieron reaccionar al chat sin revisar horas de directo.** ClipMax graba varios canales de Kick, identifica picos de mensajes y menciones entre streamers, y prepara clips verticales para TikTok y un resumen multicanal.
 
-ClipMax es una aplicación de código abierto para Windows escrita en Python. Desde un panel local puedes gestionar varios canales, revisar clips durante la transmisión y preparar un resumen al cierre.
+**[Descargar para Windows](https://github.com/victor-losada/ClipMax-AI/archive/refs/heads/master.zip)** · [Probar la demo](#demo-local) · [Ver resultados](docs/demo/README.md) · [English](#english) · [Licencia MIT](LICENSE)
 
-[Demo local](#demo-local) · [Instalación](docs/INSTALACION_WINDOWS.md) · [Formatos de salida](docs/CLIPS_TIKTOK.md) · [Licencia MIT](LICENSE) · [English](#english)
+[![Dos chats simulados con cuatro fragmentos candidatos marcados en naranja](docs/demo/chat.svg)](docs/demo/README.md)
 
-## Qué puedes crear
+En esta prueba, ClipMax detectó **cuatro fragmentos en dos canales**. El chat del canal B llegó a 67 mensajes en cinco segundos. Las franjas naranjas incluyen lo que pasó antes y después de cada pico para que puedas revisar el contexto.
 
-| Formato | Cuándo | Resultado |
-| --- | --- | --- |
-| Clip vertical | Durante el directo | Un corte breve con subtítulos para revisar y compartir. |
-| Selección de momentos | Al cierre | Clips individuales y textos sugeridos para TikTok. |
-| Resumen vertical | Al cierre | Hasta cuatro minutos con narración. |
-| Resumen multicanal | Al cierre | Montaje largo que alterna perspectivas de distintos canales. |
+## Qué obtienes
+
+| Momento | Resultado |
+| --- | --- |
+| Durante el directo | Clips verticales con subtítulos dinámicos que puedes revisar y descargar mientras continúa la grabación. |
+| Al terminar | Selección de clips individuales con propuestas de texto y hashtags para TikTok. |
+| Para contar la historia del día | Un resumen que alterna perspectivas entre canales y una opción de resumen vertical narrado de hasta cuatro minutos. |
 
 ## Demo local
 
-1. Descarga y descomprime el proyecto. Instala Python 3.12 en Windows y marca **Add Python to PATH**.
-2. Ejecuta `instalar.bat` para preparar las dependencias y herramientas de video.
-3. Ejecuta `demo.bat` para probar el flujo con datos sintéticos. Abre [el panel de demostración](http://127.0.0.1:5001) mientras se ejecuta.
-4. Para trabajar con material propio, ejecuta `iniciar.bat` y abre [el panel principal](http://127.0.0.1:5000).
+Prueba el flujo sin conectar una cuenta de Kick ni gastar créditos de Claude. Necesitas Windows y Python 3.12 con **Add Python to PATH** activado.
 
-## Antes de grabar
+1. Descarga el ZIP del código fuente y extrae la carpeta completa.
+2. Ejecuta `instalar.bat` para preparar el entorno y descargar las herramientas de video. Consulta la [guía de instalación](docs/INSTALACION_WINDOWS.md) si aparece un error.
+3. Ejecuta `demo.bat`. Espera a que termine el montaje y se abra el [panel de demostración](http://127.0.0.1:5001). El video usa patrones de prueba y el chat es simulado.
+4. En **Sesiones**, abre la sesión de prueba. Compara los **Candidatos** con el video de **Resultados**.
 
-La configuración y los guiones de ejemplo se diseñaron para el evento Desafío 4. Para adaptar ClipMax a tu evento, cambia los canales, la pareja principal, las instrucciones editoriales y el horario. La programación automática viene desactivada en esta distribución.
+Para volver a abrir la demo sin procesar los videos otra vez, ejecuta estos comandos desde la carpeta del proyecto en el símbolo del sistema de Windows.
 
-Usa únicamente transmisiones que tengas permiso de grabar y reutilizar. Revisa los clips antes de publicarlos. Mantén el panel en localhost y guarda tus claves en `.env`. Los servicios externos pueden recibir fragmentos de texto o transcripciones y generar cargos. Revisa la configuración antes de habilitarlos.
+```bat
+.venv\Scripts\activate.bat
+python arrancar.py demo --ver --sin-generar
+```
+
+## Tu primer directo
+
+Ejecuta `iniciar.bat` y abre el [panel principal](http://127.0.0.1:5000). La demo guarda sus archivos por separado. La configuración de ejemplo está adaptada al Desafío 4. Cambia los canales, los alias, la pareja principal, las instrucciones editoriales y el horario para tu evento. La grabación programada viene desactivada.
+
+**Procesamiento y costos.** FFmpeg monta el video y Whisper transcribe el audio localmente. Puedes usar el modo manual para exportar el material e importar una decisión editorial. Si habilitas la API de Claude, revisa el presupuesto y qué información compartes con servicios externos. La API se factura por separado.
+
+Usa transmisiones que tengas permiso para grabar y reutilizar. Mantén el panel en localhost y guarda tus claves en `.env`. Revisa los cortes antes de publicarlos.
 
 ## English
 
-ClipMax is an open-source Python app for Kick livestream highlights on Windows. It uses chat spikes and cross-channel mentions to identify moments, Whisper for transcription and FFmpeg for editing. Review vertical clips during a stream or generate a narrated recap afterwards. Claude-assisted editing is optional. Run `instalar.bat` and then `demo.bat` to explore the app with synthetic data.
+ClipMax is an open-source **Kick stream recorder and automatic highlight generator** for Windows. It uses chat spikes and cross-channel mentions to find candidate moments. Review vertical TikTok clips during a livestream or edit a multi-stream recap afterwards. Python, FFmpeg and Whisper handle the local workflow. Claude-assisted editing is optional.
 
-## Configuración de referencia
+[Download the source ZIP](https://github.com/victor-losada/ClipMax-AI/archive/refs/heads/master.zip), extract it and run `instalar.bat` followed by `demo.bat`. The demo uses synthetic footage, simulated chat and a preset edit. It requires neither a Kick login nor a paid API key.
 
-ClipMax graba a los streamers del **Desafío 4** a la hora del evento, detecta sin modelos entrenados los momentos con más hype (picos de chat, menciones cruzadas y lo que se comenta en X) y deja que **Claude** decida qué es *lore*: sobre todo el **chipeo entre Westcol y Gear of Nos**. Con eso escribe el guion y los cortes, y **ffmpeg** monta un resumen diario de 10–20 minutos más un documento con los mejores momentos y captions para TikTok.
+## Participa
 
-El resumen se edita en estilo **"Eufonía"**: montaje coral con las voces al frente, gancho en frío, zoom a la cara en las emociones y al texto que las provocó, captions de frases clave y rótulos pixel ([docs/ESTILO_EDICION.md](docs/ESTILO_EDICION.md)).
-
-Mientras graba, además, arma **clips verticales para TikTok** que descargas desde el Panel. Al cierre deja un **resumen vertical para TikTok de máximo 4 minutos**, narrado en off con voces neuronales de Microsoft (gratis), con contadores, flashes y citas de los streamers ([docs/CLIPS_TIKTOK.md](docs/CLIPS_TIKTOK.md)). Si un streamer sale del evento unos días (p. ej. un IRL), un **resumen extra** temporal le arma su propio TikTok con enfoque de humor y polémica.
-
-El procesamiento principal se ejecuta localmente (ffmpeg, yt-dlp, whisper.cpp, SQLite, Flask). La API de Claude se factura por separado, con un tope mensual (por defecto $10), o puedes usar el **modo manual**, que genera un texto para pegar en claude.ai y no gasta API.
-
-```
-15:00 ─► graba N streams (MP4 por streamer) + lee sus chats + escucha a la pareja en vivo
-cierre ─► candidatos puntuados ─► whisper ─► Claude (guion + cortes) ─► ffmpeg ─► resumen + reporte + clips TikTok
-```
+¿Encontraste un problema? [Abre un informe](https://github.com/victor-losada/ClipMax-AI/issues/new) con tu versión de Windows, el paso que falló y el mensaje de error. Elimina claves, mensajes privados y rutas personales antes de compartirlo. Si ClipMax te resulta útil, puedes darle una ⭐ en GitHub.
 
 ## Documentación
 
