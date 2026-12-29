@@ -1,0 +1,27 @@
+# Entorno
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Secretos y configuración local
+.env
+config.yaml
+
+# Datos generados (grabaciones, base de datos, renders)
+data/
+bin/*
+!bin/.gitkeep
+models/*
+!models/.gitkeep
+
+# Demo sintética
+data_demo/
+
+# Local overrides
+.env.*
+!.env.example
+*.sqlite*
+*.db
+*.log

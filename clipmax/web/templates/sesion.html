@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+{% block title %}Sesión {{ fecha }}{% endblock %}
+{% block content %}
+<div class="row" style="justify-content:space-between">
+  <h1>Sesión {{ fecha }} <span id="ses_estado" class="badge {{ s.estado }}">{{ s.estado }}</span></h1>
+  <div class="row">
+    <button onclick="procesar('finalizar')">Procesar todo</button>
+    {% if files.html %}<a class="btn sec" target="_blank" href="{{ url_for('files', fecha=fecha, rel='resumen_' ~ fecha ~ '.html') }}">Ver resumen</a>{% endif %}
+  </div>
+</div>
+
+<h2>Post-proceso</h2>
+<div class="steps">
+  {% for p in pasos %}{% set e = estado_pasos.get(p, {}) %}
+  <div class="step">
+    <div><b>{{ loop.index }}. {{ p }}</b> <span id="paso_{{ p }}" class="badge {{ e.estado or '' }}">{{ e.estado or 'pendiente' }}</span></div>
+    <div id="det_{{ p }}" class="small mut" style="max-width:220px">{{ e.detalle or '' }}</div>
+    <button class="sec small" onclick="procesar('{{ p }}')">desde aquí</button>
+    {% if p == 'decidir' and decision %}<button class="sec small" onclick="nuevaDecision()" title="Vuelve a llamar a Claude y se cobra">Nueva decisión de Claude ($)</button>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+
+<div class="two">
+  <div>
+    <h2>Resultados</h2>
+    <div class="card">
+      {% if files.video %}
+      <video controls preload="metadata" style="width:100%;border-radius:8px" src="{{ url_for('files', fecha=fecha, rel='resumen_' ~ fecha ~ '.mp4') }}"></video>
+      <p><a href="{{ url_for('files', fecha=fecha, rel='resumen_' ~ fecha ~ '.mp4') }}" download>Descargar video</a>
+        {% if files.md %} · <a href="{{ url_for('files', fecha=fecha, rel='resumen_' ~ fecha ~ '.md') }}" download>Resumen .md</a>{% endif %}</p>
+      {% else %}<p class="mut">Todavía no hay video para este día.</p>{% endif %}
+      {% for tk in tiktoks %}<h3>Resumen para TikTok · {{ tk.nombre }}</h3>
+      <video controls preload="metadata" style="width:220px;border-radius:8px" src="{{ url_for('files', fecha=fecha, rel=tk.archivo) }}"></video>
+      <p><a href="{{ url_for('files', fecha=fecha, rel=tk.archivo) }}" download>Descargar resumen TikTok ({{ tk.nombre }})</a></p>
+      {% if tk.caption %}<p class="small">Caption: {{ tk.caption }}
+        <button class="sec small" data-texto="{{ tk.caption }}" onclick="copyText(this.dataset.texto)">Copiar</button></p>{% endif %}
+      {% endfor %}
+      {% if live %}<h3>Clips en vivo ({{ live|selectattr('estado', 'equalto', 'listo')|list|length }})</h3>
+      <div class="clips" id="clipsVivo"></div>
+      <script>document.addEventListener("DOMContentLoaded", () => renderLiveClips(document.getElementById("clipsVivo"), {{ live|tojson }}));</script>{% endif %}
+      {% if files.tiktok %}<h3>Clips para TikTok</h3><ul>
+        {% for f in files.tiktok %}<li><a href="{{ url_for('files', fecha=fecha, rel='clips_tiktok/' ~ f) }}" download>{{ f }}</a></li>{% endfor %}</ul>{% endif %}
+      <h3>Grabaciones</h3>
+      <table class="small"><tr><th>Streamer</th><th>Parte</th><th>Inicio</th><th>Duración</th><th>Archivo</th></tr>
+        {% for p in parts %}<tr><td>{{ p.slug }}</td><td>{{ p.part_index }}</td><td>{{ p.started_at|clock }}</td>
+          <td>{{ (p.duration or ((p.ended_at or p.started_at) - p.started_at))|dur }}</td>
+          <td class="mut">{{ (p.final_path or p.path).replace('\\', '/').split('/')[-1] }}</td></tr>
+        {% else %}<tr><td colspan="5" class="mut">Sin grabaciones.</td></tr>{% endfor %}
+      </table>
+      <h3>Video de los candidatos</h3>
+      <p class="small mut">Si el registro dice "No hay video para el candidato", esto explica por qué en cada caso (partes grabadas, huecos y cuánto dura cada archivo).</p>
+      <div class="row"><button class="sec" id="btnVid" onclick="diagVideo()">Revisar video de los candidatos</button>
+        <button class="sec" onclick="copyText(document.getElementById('diagv').textContent)">Copiar resultado</button></div>
+      <pre id="diagv" class="small" style="white-space:pre-wrap;display:none"></pre>
+      <h3>Diagnóstico de sincronía</h3>
+      <p class="small mut">Arma un clip de prueba con tus grabaciones y mide si la voz y la imagen quedan alineadas (tarda 1–2 minutos).</p>
+      <button class="sec" id="btnDiag" onclick="diagnostico()">Diagnóstico de sincronía</button>
+      <pre id="diag" class="small" style="white-space:pre-wrap;display:none"></pre>
+      {% if runs %}<h3>Llamadas a Claude</h3>
+      <table class="small"><tr><th>Tipo</th><th>Modelo</th><th>Tokens (in/out)</th><th>Costo</th></tr>
+        {% for r in runs %}<tr><td>{{ r.tipo }}</td><td>{{ r.modelo }}</td><td>{{ r.input_tokens }} / {{ r.output_tokens }}</td><td>${{ '%.3f'|format(r.costo_usd) }}</td></tr>{% endfor %}
+      </table>{% endif %}
+    </div>
+  </div>
+  <div>
+    <h2>Contexto de X del día</h2>
+    <div class="card">
+      {% if s.estado == 'esperando_contexto' %}<p style="color:var(--warn)"><b>El procesamiento está esperando este contexto.</b> Al guardarlo, sigue solo.</p>{% endif %}
+      <p class="small mut">1) Copia el prompt y pégalo en Grok (o en Claude con búsqueda web). 2) Pega aquí su respuesta completa, o posts sueltos de X (uno por bloque, separados por una línea en blanco). Puedes pegarlo varias veces en el día: cada vez reemplaza lo anterior.</p>
+      <div class="row" style="margin-bottom:8px"><button class="sec" onclick="copiarGrok()">Copiar prompt para Grok</button></div>
+      <textarea id="xtext" placeholder="@usuario: Westcol le respondió a Gear en pleno directo…">{{ s.x_contexto }}</textarea>
+      <div class="row" style="margin-top:8px"><button onclick="guardarX()">Guardar contexto</button>
+        <span class="small mut" id="xinfo">{{ x_posts|length }} posts guardados</span></div>
+      <div class="small" id="xtemas"></div>
+    </div>
+    <h2>Claude</h2>
+    <div class="card">
+      <p class="small mut">Modo actual: <b>{{ cfg.claude.modo }}</b>. En modo manual (o si se acaba el presupuesto): exporta el paquete, pégalo en claude.ai, y pega aquí la respuesta JSON.</p>
+      <div class="row"><button class="sec" onclick="exportar()">1 · Generar y copiar paquete</button>
+        <button class="sec" onclick="copiarPrompt()">Copiar solo el prompt maestro</button></div>
+      <label>2 · Respuesta JSON de Claude</label>
+      <textarea id="resp" placeholder='{"titulo_video": "...", "guion": [...], ...}'></textarea>
+      <div class="row" style="margin-top:8px"><button onclick="importar()">Importar y renderizar</button></div>
+      {% if decision %}<p class="small">Decisión guardada ({{ decision.origen }}): <b>{{ decision.titulo_video }}</b> · {{ decision.guion|selectattr('tipo', 'equalto', 'clip')|list|length }} clips.</p>
+        {% for w in decision.advertencias or [] %}<div class="small" style="color:var(--warn)">⚠ {{ w }}</div>{% endfor %}{% endif %}
+    </div>
+  </div>
+</div>
+
+<h2>Candidatos ({{ moments|length }})</h2>
+{% for m in moments %}
+<details>
+  <summary>{% if m.componentes.pareja %}<span class="star">★</span> {% endif %}<b>#{{ m.rank }} · {{ m.nombre }}</b>
+    <span class="mut">{{ m.start_ts|clock }}–{{ m.end_ts|clock }} ({{ (m.end_ts - m.start_ts)|round|int }} s)</span>
+    · puntuación {{ '%.2f'|format(m.score) }} · <span class="small">{{ m.por_que }}</span></summary>
+  {% for t in m.transcripcion %}<div class="tr"><b>{{ t.start_ts|clock }}</b> {{ t.texto }}</div>
+  {% else %}<div class="mut small">Sin transcripción todavía (paso "transcribir").</div>{% endfor %}
+</details>
+{% else %}<p class="mut">Sin candidatos todavía.</p>{% endfor %}
+
+<script>
+const FECHA = "{{ fecha }}";
+{% set ult = (runs | selectattr("tipo", "equalto", "decision") | list) %}
+const HAY_DECISION = {{ 'true' if decision else 'false' }};
+const COSTO_ULTIMA = {{ (ult[0].costo_usd if ult else 0) | round(2) }};
+async function nuevaDecision() {
+  if (!confirm(`Esto le pide a Claude una decisión nueva para este día y se cobra` +
+               (COSTO_ULTIMA ? ` (la última costó $${COSTO_ULTIMA})` : "") +
+               `. Después se vuelve a editar todo. ¿Seguir?`)) return;
+  try { await api(`/api/sesion/${FECHA}/procesar`, { nueva_decision: true }); toast("Pidiendo una decisión nueva a Claude…"); setTimeout(() => location.reload(), 2500); }
+  catch (e) { toast(e.message, 6000); }
+}
+async function procesar(desde) {
+  const hasta_decidir = ["finalizar", "detectar", "transcribir", "contexto_x", "puntuar", "decidir"];
+  if (hasta_decidir.includes(desde) && !HAY_DECISION &&
+      !confirm("Todavía no hay decisión de Claude para este día: el paso decidir la va a pedir (se cobra). ¿Seguir?")) return;
+  try { await api(`/api/sesion/${FECHA}/procesar`, { desde }); toast(`Procesando desde "${desde}"…` + (HAY_DECISION ? " (se usa la decisión guardada, sin costo)" : ""), 5000); setTimeout(() => location.reload(), 2500); }
+  catch (e) { toast(e.message, 6000); }
+}
+async function guardarX() {
+  try {
+    const r = await api(`/api/sesion/${FECHA}/x`, { texto: document.getElementById("xtext").value });
+    document.getElementById("xinfo").textContent = `${r.posts} posts guardados`;
+    document.getElementById("xtemas").innerHTML = "Temas: " + r.temas.map(([k, n]) => `${esc(k)} (${n})`).join(", ");
+    toast(r.reanudado ? "Contexto guardado: el procesamiento continúa (mira el Panel)" : "Contexto de X guardado", 5000);
+    if (r.reanudado) setTimeout(() => location.reload(), 2500);
+  } catch (e) { toast(e.message, 6000); }
+}
+async function exportar() {
+  try { const r = await api(`/api/sesion/${FECHA}/exportar`, {}); await copyText(r.texto); toast(`Paquete ${r.archivo} copiado: pégalo en claude.ai`, 6000); }
+  catch (e) { toast(e.message, 6000); }
+}
+async function copiarGrok() {
+  try { const r = await api(`/api/prompt-grok/${FECHA}`); await copyText(r.texto); toast("Prompt copiado: pégalo en Grok y trae aquí su respuesta", 5000); }
+  catch (e) { toast(e.message, 6000); }
+}
+async function diagnostico() {
+  const b = document.getElementById("btnDiag"), out = document.getElementById("diag");
+  b.disabled = true; b.textContent = "Midiendo…"; out.style.display = "block"; out.textContent = "Midiendo, espera 1–2 minutos…";
+  try { const r = await api(`/api/sesion/${FECHA}/diagnostico`, {}); out.textContent = r.texto; }
+  catch (e) { out.textContent = "Error: " + e.message; }
+  finally { b.disabled = false; b.textContent = "Diagnóstico de sincronía"; }
+}
+async function diagVideo() {
+  const b = document.getElementById("btnVid"), out = document.getElementById("diagv");
+  b.disabled = true; out.style.display = "block"; out.textContent = "Revisando…";
+  try { const r = await api(`/api/sesion/${FECHA}/diagnostico-video`, {}); out.textContent = r.texto; }
+  catch (e) { out.textContent = "Error: " + e.message; }
+  finally { b.disabled = false; }
+}
+async function copiarPrompt() { const r = await api("/api/prompt-maestro"); await copyText(r.texto); }
+async function importar() {
+  try {
+    const r = await api(`/api/sesion/${FECHA}/importar`, { texto: document.getElementById("resp").value, renderizar: true });
+    toast(`Importado: ${r.clips} clips${r.advertencias.length ? " · " + r.advertencias.length + " avisos" : ""}. ${r.render ? "Renderizando…" : ""}`, 6000);
+    setTimeout(() => location.reload(), 2500);
+  } catch (e) { toast(e.message, 8000); }
+}
+
+// Mientras el post-proceso corre, los pasos se actualizan solos (sin recargar ni perder lo escrito).
+let _corria = {{ 'true' if (s.estado == 'procesando') else 'false' }};
+async function refrescarPasos() {
+  try {
+    const r = await api(`/api/sesion/${FECHA}/pasos`);
+    const el = document.getElementById("ses_estado");
+    el.textContent = r.estado; el.className = "badge " + r.estado;
+    for (const [paso, e] of Object.entries(r.pasos || {})) {
+      const b = document.getElementById("paso_" + paso), d = document.getElementById("det_" + paso);
+      if (b) { b.textContent = e.estado || "pendiente"; b.className = "badge " + (e.estado || ""); }
+      if (d) d.textContent = e.detalle || "";
+    }
+    const activo = r.corriendo || Object.values(r.pasos || {}).some(e => e.estado === "en_curso");
+    if (_corria && !activo) {                 // terminó: recargar para ver el video y los resultados
+      const t = document.activeElement;
+      if (!t || (t.tagName !== "TEXTAREA" && t.tagName !== "INPUT")) { location.reload(); return; }
+    }
+    _corria = activo;
+    setTimeout(refrescarPasos, activo ? 4000 : 15000);
+  } catch (e) { setTimeout(refrescarPasos, 15000); }
+}
+setTimeout(refrescarPasos, 3000);
+</script>
+{% endblock %}
